@@ -841,10 +841,7 @@ export default function PettyCashPage() {
               <span className="navigation-label">Daily Sales</span>
             </a>
 
-            <a
-              href="/petty-cash"
-              className="navigation-item active"
-            >
+            <a  href="/petty-cash" className="navigation-item active">
               <span className="navigation-icon">▣</span>
               <span className="navigation-label">Petty Cash</span>
               <span className="active-indicator" />

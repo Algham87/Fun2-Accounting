@@ -116,15 +116,19 @@ export default function DailySalesPage() {
               <span className="active-indicator" />
             </button>
 
-            <button className="navigation-item opacity-50" disabled>
+            <a href="/petty-cash" className="navigation-item">
               <span className="navigation-icon">▣</span>
-              <span className="navigation-label">Petty Cash</span>
-            </button>
+              <span className="navigation-label">
+                Petty Cash
+              </span>
+            </a>
 
-            <button className="navigation-item opacity-50" disabled>
+            <a href="/expenses" className="navigation-item">
               <span className="navigation-icon">⇄</span>
-              <span className="navigation-label">Expenses</span>
-            </button>
+              <span className="navigation-label">
+                Expenses
+              </span>
+            </a>
 
             <p className="navigation-heading mt-6">REPORTS</p>
 
