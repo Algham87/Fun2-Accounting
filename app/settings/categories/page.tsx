@@ -441,6 +441,18 @@ export default function CategoryManagementPage() {
               <span className="navigation-label">Expenses</span>
             </a>
 
+            <p className="navigation-heading mt-6">REPORTS</p>
+
+            <a href="/reports/monthly" className="navigation-item">
+              <span className="navigation-icon">◷</span>
+              <span className="navigation-label">Monthly Report</span>
+            </a>
+
+            <a href="/reports/yearly" className="navigation-item">
+              <span className="navigation-icon">▥</span>
+              <span className="navigation-label">Yearly Report</span>
+            </a>
+
             <p className="navigation-heading mt-6">SYSTEM</p>
 
             <a
@@ -449,7 +461,7 @@ export default function CategoryManagementPage() {
             >
               <span className="navigation-icon">⚙</span>
               <span className="navigation-label">
-                Category Management
+                Settings
               </span>
               <span className="active-indicator" />
             </a>

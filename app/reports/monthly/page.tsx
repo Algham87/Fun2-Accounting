@@ -783,26 +783,32 @@ export default function MonthlyReportPage() {
               </span>
             </a>
 
-            <p className="navigation-heading mt-6">
-  REPORTS
-</p>
+            <p className="navigation-heading mt-6"> REPORTS </p>
 
-<a
-  href="/reports/monthly"
-  className="navigation-item active"
->
-  <span className="navigation-icon">◷</span>
-  <span className="navigation-label">Monthly Report</span>
-  <span className="active-indicator" />
-</a>
+            <a
+              href="/reports/monthly"
+              className="navigation-item active"
+            >
+              <span className="navigation-icon">◷</span>
+              <span className="navigation-label">Monthly Report</span>
+              <span className="active-indicator" />
+            </a>
 
-<a
-  href="/reports/yearly"
-  className="navigation-item"
->
-  <span className="navigation-icon">▥</span>
-  <span className="navigation-label">Yearly Report</span>
-</a>
+            <a
+              href="/reports/yearly"
+              className="navigation-item"
+            >
+              <span className="navigation-icon">▥</span>
+              <span className="navigation-label">Yearly Report</span>
+            </a>
+
+
+            <p className="navigation-heading mt-6">SYSTEM</p>
+
+            <a href="/settings/categories" className="navigation-item">
+              <span className="navigation-icon">⚙</span>
+              <span className="navigation-label">Settings</span>
+            </a>
           </nav>
 
           <div className="sidebar-bottom">

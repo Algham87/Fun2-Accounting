@@ -866,6 +866,14 @@ export default function PettyCashPage() {
               <span className="navigation-icon">▥</span>
               <span className="navigation-label">Yearly Report</span>
             </a>
+
+            <p className="navigation-heading mt-6">SYSTEM</p>
+
+            <a href="/settings/categories" className="navigation-item">
+              <span className="navigation-icon">⚙</span>
+              <span className="navigation-label">Settings</span>
+           </a>
+
           </nav>
 
           <div className="sidebar-bottom">

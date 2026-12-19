@@ -116,8 +116,6 @@ export default function DailySalesPage() {
               <span className="active-indicator" />
             </button>
 
-            <p className="navigation-heading mt-6">OTHER MODULES</p>
-
             <button className="navigation-item opacity-50" disabled>
               <span className="navigation-icon">▣</span>
               <span className="navigation-label">Petty Cash</span>
@@ -127,6 +125,18 @@ export default function DailySalesPage() {
               <span className="navigation-icon">⇄</span>
               <span className="navigation-label">Expenses</span>
             </button>
+
+            <p className="navigation-heading mt-6">REPORTS</p>
+
+            <a href="/reports/monthly" className="navigation-item">
+              <span className="navigation-icon">◷</span>
+              <span className="navigation-label">Monthly Report</span>
+            </a>
+
+            <a href="/reports/yearly" className="navigation-item">
+              <span className="navigation-icon">▥</span>
+              <span className="navigation-label">Yearly Report</span>
+            </a>
           </nav>
 
           <div className="sidebar-bottom">
