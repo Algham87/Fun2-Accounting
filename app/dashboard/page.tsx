@@ -41,6 +41,21 @@ type SalesPayment = {
   amount: number;
 };
 
+type DailySalesShift = {
+  id: string;
+  branch_id: string;
+  transaction_date: string;
+  cashier_name: string;
+  tills_amount: number;
+  cash_income: number;
+  bibd_income: number;
+  card_day_income: number;
+  card_night_income: number;
+  operation_income: number;
+  remarks: string | null;
+  created_at: string;
+};
+
 type PettyCashTransaction = {
   id: string;
   transaction_date: string;
@@ -113,6 +128,8 @@ const PAYMENT_METHODS = [
   },
   { code: "FOC", label: "FOC" },
   { code: "SOCIAL_MEDIA", label: "Social Media" },
+  { code: "CARD_DAY", label: "Card (Day)" },
+  { code: "CARD_NIGHT", label: "Card (Night)" },
 ];
 
 /* =========================================
@@ -221,6 +238,7 @@ export default function DashboardPage() {
 
   const [branches, setBranches] = useState<Branch[]>([]);
   const [sales, setSales] = useState<DailySale[]>([]);
+  const [shifts, setShifts] = useState<DailySalesShift[]>([]);
   const [payments, setPayments] = useState<SalesPayment[]>([]);
   const [pettyCash, setPettyCash] = useState<
     PettyCashTransaction[]
@@ -282,6 +300,7 @@ export default function DashboardPage() {
 
     const [
       salesResult,
+      shiftResult,
       pettyResult,
       expenseResult,
       branchResult,
@@ -305,6 +324,28 @@ export default function DashboardPage() {
         .gte("transaction_date", start)
         .lte("transaction_date", end)
         .order("transaction_date", { ascending: false })
+        .limit(2000),
+
+      (supabase as any)
+        .from("daily_sales_shifts")
+        .select(`
+          id,
+          branch_id,
+          transaction_date,
+          cashier_name,
+          tills_amount,
+          cash_income,
+          bibd_income,
+          card_day_income,
+          card_night_income,
+          operation_income,
+          remarks,
+          created_at
+        `)
+        .gte("transaction_date", start)
+        .lte("transaction_date", end)
+        .order("transaction_date", { ascending: false })
+        .order("created_at", { ascending: false })
         .limit(2000),
 
       supabase
@@ -373,9 +414,33 @@ export default function DashboardPage() {
       return;
     }
 
-    const loadedSales = (salesResult.data ?? []) as DailySale[];
+    if (shiftResult.error) {
+      setErrorMessage(
+        `Gagal memuat Daily Sales Shift Summary: ${shiftResult.error.message}`
+      );
+      return;
+    }
 
-    /* LOAD SALES PAYMENTS */
+    const loadedShifts = (shiftResult.data ?? []) as DailySalesShift[];
+    const allLegacySales = (salesResult.data ?? []) as DailySale[];
+
+    // A shift summary is the end-of-shift total for its branch and date.
+    // When a summary exists for a branch/date, exclude legacy per-bill rows
+    // for that same branch/date to prevent double-counting the same sales.
+    const datesCoveredByShift = new Set(
+      loadedShifts.map(
+        (item) => `${item.branch_id}|${item.transaction_date}`
+      )
+    );
+
+    const loadedSales = allLegacySales.filter(
+      (item) =>
+        !datesCoveredByShift.has(
+          `${item.branch_id}|${item.transaction_date}`
+        )
+    );
+
+    /* LOAD LEGACY PER-BILL SALES PAYMENTS */
 
     let loadedPayments: SalesPayment[] = [];
 
@@ -400,6 +465,7 @@ export default function DashboardPage() {
     }
 
     setSales(loadedSales);
+    setShifts(loadedShifts);
     setPayments(loadedPayments);
 
     setPettyCash(
@@ -477,8 +543,16 @@ export default function DashboardPage() {
     (item) => Number(item.discount_amount)
   );
 
-  const netSales =
+  const legacyNetSales =
     grossSales + buffetCharge - vouchers - discounts;
+
+  const shiftNetSales = sumBy(
+    shifts,
+    (item) => Number(item.operation_income)
+  );
+
+  const netSales = legacyNetSales + shiftNetSales;
+  const salesRecordCount = sales.length + shifts.length;
 
   const pettyCashOut = sumBy(
     pettyCash,
@@ -496,32 +570,47 @@ export default function DashboardPage() {
   const salesLessExpenses =
     netSales - totalRecordedExpenses;
 
-  const averageBillValue =
-    sales.length > 0 ? netSales / sales.length : 0;
+  const averageSalesRecordValue =
+    salesRecordCount > 0 ? netSales / salesRecordCount : 0;
 
   /* =========================================
      PAYMENT SUMMARY
   ========================================= */
+
+  const shiftPaymentFields: Record<
+    string,
+    "cash_income" | "bibd_income" | "card_day_income" | "card_night_income"
+  > = {
+    CASH: "cash_income",
+    BIBD: "bibd_income",
+    CARD_DAY: "card_day_income",
+    CARD_NIGHT: "card_night_income",
+  };
 
   const paymentSummary = PAYMENT_METHODS.map((method) => {
     const matching = payments.filter(
       (item) => item.payment_method === method.code
     );
 
+    const shiftField = shiftPaymentFields[method.code];
+    const shiftAmount = shiftField
+      ? sumBy(shifts, (item) => Number(item[shiftField]))
+      : 0;
+    const shiftCount = shiftField
+      ? shifts.filter((item) => Number(item[shiftField]) > 0).length
+      : 0;
+
     return {
       ...method,
-      amount: sumBy(
-        matching,
-        (item) => Number(item.amount)
-      ),
-      count: matching.length,
+      amount:
+        sumBy(matching, (item) => Number(item.amount)) + shiftAmount,
+      count: matching.length + shiftCount,
     };
   });
 
-  const totalPayments = sumBy(
-    payments,
-    (item) => Number(item.amount)
-  );
+  const totalPayments =
+    sumBy(payments, (item) => Number(item.amount)) +
+    sumBy(shifts, (item) => Number(item.operation_income));
 
   const maxPayment = Math.max(
     1,
@@ -538,15 +627,21 @@ export default function DashboardPage() {
       const branchSales = sales.filter(
         (item) => item.branch_id === branch.id
       );
+      const branchShifts = shifts.filter(
+        (item) => item.branch_id === branch.id
+      );
 
       return {
         ...branch,
         billCount: branchSales.length,
-        grossSales: sumBy(
-          branchSales,
-          (item) => Number(item.gross_sales)
-        ),
-        netSales: sumBy(branchSales, saleNet),
+        shiftCount: branchShifts.length,
+        recordCount: branchSales.length + branchShifts.length,
+        grossSales:
+          sumBy(branchSales, (item) => Number(item.gross_sales)) +
+          sumBy(branchShifts, (item) => Number(item.operation_income)),
+        netSales:
+          sumBy(branchSales, saleNet) +
+          sumBy(branchShifts, (item) => Number(item.operation_income)),
       };
     });
 
@@ -566,14 +661,19 @@ export default function DashboardPage() {
       const daySales = sales.filter(
         (item) => item.transaction_date === date
       );
+      const dayShifts = shifts.filter(
+        (item) => item.transaction_date === date
+      );
 
       return {
         day: index + 1,
         date,
-        amount: sumBy(daySales, saleNet),
+        amount:
+          sumBy(daySales, saleNet) +
+          sumBy(dayShifts, (item) => Number(item.operation_income)),
       };
     });
-  }, [selectedMonth, sales]);
+  }, [selectedMonth, sales, shifts]);
 
   const maxDailySales = Math.max(
     1,
@@ -600,6 +700,21 @@ export default function DashboardPage() {
       };
     });
 
+    const shiftRows: RecentTransaction[] = shifts.map((item) => {
+      const branchName =
+        branches.find((branch) => branch.id === item.branch_id)?.branch_name ??
+        "FUN2 Branch";
+
+      return {
+        id: `shift-${item.id}`,
+        date: item.transaction_date,
+        reference: "Shift Summary",
+        description: `${item.cashier_name} · ${branchName}`,
+        type: "Daily Sales · Shift",
+        amount: Number(item.operation_income),
+      };
+    });
+
     const pettyRows: RecentTransaction[] = pettyCash.map((item) => ({
       id: `petty-${item.id}`,
       date: item.transaction_date,
@@ -621,12 +736,13 @@ export default function DashboardPage() {
 
     return [
       ...salesRows,
+      ...shiftRows,
       ...pettyRows,
       ...expenseRows,
     ]
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 8);
-  }, [sales, pettyCash, expenses]);
+  }, [sales, shifts, branches, pettyCash, expenses]);
 
   /* =========================================
      NAVIGATION
@@ -915,7 +1031,7 @@ export default function DashboardPage() {
               </div>
 
               <h3>{money(netSales)}</h3>
-              <p>{sales.length} active bills</p>
+              <p>{salesRecordCount} sales records (bills + shifts)</p>
               <div className="card-reflection" />
             </article>
 
@@ -943,13 +1059,13 @@ export default function DashboardPage() {
 
             <article className="glass-panel summary-card accent-blue">
               <div className="summary-top">
-                <span>Sales Transactions</span>
+                <span>Sales Records</span>
                 <div className="summary-icon">▤</div>
               </div>
 
-              <h3>{sales.length}</h3>
+              <h3>{salesRecordCount}</h3>
               <p>
-                Average bill: {money(averageBillValue)}
+                Average record: {money(averageSalesRecordValue)}
               </p>
               <div className="card-reflection" />
             </article>
@@ -973,7 +1089,7 @@ export default function DashboardPage() {
               </div>
 
               <div className="mt-6">
-                {sales.length === 0 ? (
+                {sales.length === 0 && shifts.length === 0 ? (
                   <div className="chart-placeholder">
                     <div className="chart-symbol">▥</div>
                     <strong>No sales recorded</strong>
@@ -1049,7 +1165,7 @@ export default function DashboardPage() {
               <div className="panel-heading">
                 <div>
                   <h3>Payment Breakdown</h3>
-                  <p>Recorded payment allocations</p>
+                  <p>Cashier shift and legacy payment summaries</p>
                 </div>
               </div>
 
@@ -1099,7 +1215,7 @@ export default function DashboardPage() {
               <div className="mt-5 border-t border-slate-300/20 pt-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs opacity-60">
-                    Total Payment Entries
+                    Total Recorded Payments
                   </span>
 
                   <strong className="text-sm text-sky-600">
@@ -1108,8 +1224,8 @@ export default function DashboardPage() {
                 </div>
 
                 <p className="mt-2 text-[10px] opacity-50">
-                  Payment amounts are displayed separately
-                  for reconciliation.
+                  Includes Cash, BIBD, Card Day and Card Night from Shift Summary,
+                  plus payment methods from historical bill records.
                 </p>
               </div>
             </article>
@@ -1152,7 +1268,7 @@ export default function DashboardPage() {
                     <b>{money(branch.netSales)}</b>
 
                     <small className="block text-[10px] opacity-60">
-                      {branch.billCount} active bills
+                      {branch.billCount} bills · {branch.shiftCount} shifts
                     </small>
                   </div>
                 </div>
