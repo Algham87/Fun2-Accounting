@@ -93,7 +93,7 @@ const menuGroups = [
     title: "MAIN",
     items: [
       { name: "Dashboard", icon: "▦", route: "/dashboard" },
-      { name: "Daily Sales", icon: "▤", route: "/daily-sales/berakas" },
+      { name: "Daily Sales", icon: "▤", route: "/daily-sales" },
       { name: "Petty Cash", icon: "▣", route: "/petty-cash" },
       { name: "Expenses", icon: "⇄", route: "/expenses" },
     ],

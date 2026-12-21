@@ -116,17 +116,38 @@ export default function DailySalesPage() {
               <span className="active-indicator" />
             </button>
 
-            <p className="navigation-heading mt-6">OTHER MODULES</p>
-
-            <button className="navigation-item opacity-50" disabled>
+            <a href="/petty-cash" className="navigation-item">
               <span className="navigation-icon">▣</span>
-              <span className="navigation-label">Petty Cash</span>
-            </button>
+              <span className="navigation-label">
+                Petty Cash
+              </span>
+            </a>
 
-            <button className="navigation-item opacity-50" disabled>
+            <a href="/expenses" className="navigation-item">
               <span className="navigation-icon">⇄</span>
-              <span className="navigation-label">Expenses</span>
-            </button>
+              <span className="navigation-label">
+                Expenses
+              </span>
+            </a>
+
+            <p className="navigation-heading mt-6">REPORTS</p>
+
+            <a href="/reports/monthly" className="navigation-item">
+              <span className="navigation-icon">◷</span>
+              <span className="navigation-label">Monthly Report</span>
+            </a>
+
+            <a href="/reports/yearly" className="navigation-item">
+              <span className="navigation-icon">▥</span>
+              <span className="navigation-label">Yearly Report</span>
+            </a>
+
+            <p className="navigation-heading mt-6">SYSTEM</p>
+
+            <a href="/settings/categories" className="navigation-item">
+              <span className="navigation-icon">⚙</span>
+              <span className="navigation-label">Settings</span>
+           </a>
           </nav>
 
           <div className="sidebar-bottom">
