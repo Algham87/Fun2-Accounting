@@ -25,6 +25,8 @@ type ShiftRecord = {
   tills_amount: number;
   cash_income: number;
   bibd_income: number;
+  baiduri_income: number;
+  my_dst_income: number;
   card_day_income: number;
   card_night_income: number;
   operation_income: number;
@@ -81,6 +83,8 @@ function ShiftSummaryContent() {
   const [tillsAmount, setTillsAmount] = useState("300.00");
   const [cashIncome, setCashIncome] = useState("0.00");
   const [bibdIncome, setBibdIncome] = useState("0.00");
+  const [baiduriIncome, setBaiduriIncome] = useState("0.00");
+  const [myDstIncome, setMyDstIncome] = useState("0.00");
   const [cardDayIncome, setCardDayIncome] = useState("0.00");
   const [cardNightIncome, setCardNightIncome] = useState("0.00");
   const [remarks, setRemarks] = useState("");
@@ -93,12 +97,14 @@ function ShiftSummaryContent() {
   const operationIncome = useMemo(
     () =>
       roundMoney(
-        (Number(cashIncome) || 0) +
+          (Number(cashIncome) || 0) +
           (Number(bibdIncome) || 0) +
+          (Number(baiduriIncome) || 0) +
+          (Number(myDstIncome) || 0) +
           (Number(cardDayIncome) || 0) +
           (Number(cardNightIncome) || 0)
       ),
-    [cashIncome, bibdIncome, cardDayIncome, cardNightIncome]
+    [cashIncome, bibdIncome, baiduriIncome, myDstIncome, cardDayIncome, cardNightIncome]
   );
 
   const panelClass =
@@ -122,7 +128,7 @@ function ShiftSummaryContent() {
     const { data, error } = await (supabase as any)
       .from("daily_sales_shifts")
       .select(
-        "id, branch_id, transaction_date, cashier_name, tills_amount, cash_income, bibd_income, card_day_income, card_night_income, operation_income, remarks, created_at"
+        "id, branch_id, transaction_date, cashier_name, tills_amount, cash_income, bibd_income, baiduri_income, my_dst_income, card_day_income, card_night_income, operation_income, remarks, created_at"
       )
       .eq("branch_id", branchId)
       .order("transaction_date", { ascending: false })
@@ -163,31 +169,45 @@ function ShiftSummaryContent() {
         await supabase.auth.getUser();
 
       if (authError || !userData.user) {
-        router.replace("/");
+        router.replace("/login");
         return;
       }
       if (cancelled) return;
 
       setEmail(userData.user.email ?? "");
 
-      const { data, error } = await supabase
+      // Resolve the URL segment against both branch_code and branch_name.
+      // This supports routes such as /daily-sales/baburaja even when the
+      // database stores the branch name with spaces or uses a short code.
+      const { data: branchRows, error } = await supabase
         .from("branches")
         .select("id, branch_code, branch_name")
-        .ilike("branch_code", branchCode)
-        .eq("is_active", true)
-        .maybeSingle();
+        .eq("is_active", true);
 
       if (cancelled) return;
 
-      if (error || !data) {
+      const normalizeBranchKey = (value: string | null | undefined) =>
+        String(value ?? "")
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "");
+
+      const routeKey = normalizeBranchKey(branchCode);
+      const matchedBranch = (branchRows ?? []).find((item) =>
+        normalizeBranchKey(item.branch_code) === routeKey ||
+        normalizeBranchKey(item.branch_name) === routeKey
+      );
+
+      if (error || !matchedBranch) {
         setErrorMessage(
-          error?.message ?? "Cabang tidak ditemukan atau tidak aktif."
+          error?.message ??
+            `Cabang "${branchCode}" tidak ditemukan atau tidak aktif. Periksa branch_code dan branch_name pada tabel branches.`
         );
         setLoading(false);
         return;
       }
 
-      const selectedBranch = data as Branch;
+      const selectedBranch = matchedBranch as Branch;
       setBranch(selectedBranch);
       await loadShifts(selectedBranch.id);
       if (!cancelled) setLoading(false);
@@ -205,6 +225,8 @@ function ShiftSummaryContent() {
     setTillsAmount("300.00");
     setCashIncome("0.00");
     setBibdIncome("0.00");
+    setBaiduriIncome("0.00");
+    setMyDstIncome("0.00");
     setCardDayIncome("0.00");
     setCardNightIncome("0.00");
     setRemarks("");
@@ -220,6 +242,8 @@ function ShiftSummaryContent() {
     setTillsAmount(String(shift.tills_amount));
     setCashIncome(String(shift.cash_income));
     setBibdIncome(String(shift.bibd_income));
+    setBaiduriIncome(String(shift.baiduri_income));
+    setMyDstIncome(String(shift.my_dst_income));
     setCardDayIncome(String(shift.card_day_income));
     setCardNightIncome(String(shift.card_night_income));
     setRemarks(shift.remarks ?? "");
@@ -268,8 +292,10 @@ function ShiftSummaryContent() {
         tills_amount: parseNonNegative("Tills", tillsAmount),
         cash_income: parseNonNegative("Cash Income", cashIncome),
         bibd_income: parseNonNegative("BIBD", bibdIncome),
-        card_day_income: parseNonNegative("Card (Day)", cardDayIncome),
-        card_night_income: parseNonNegative("Card (Night)", cardNightIncome),
+        baiduri_income: parseNonNegative("Baiduri Bank", baiduriIncome),
+        my_dst_income: parseNonNegative("My DST", myDstIncome),
+        card_day_income: parseNonNegative("Baiduri Tap2Pay (10 AM–6 PM)", cardDayIncome),
+        card_night_income: parseNonNegative("Baiduri Tap2Pay (6 PM–10 PM)", cardNightIncome),
         remarks: remarks.trim() || null,
       };
     } catch (error) {
@@ -322,7 +348,7 @@ function ShiftSummaryContent() {
 
   async function handleLogout() {
     await supabase.auth.signOut();
-    router.replace("/");
+    router.replace("/login");
     router.refresh();
   }
 
@@ -398,40 +424,34 @@ function ShiftSummaryContent() {
               <span className="navigation-icon">▦</span>
               {!collapsed && <span className="navigation-label">Dashboard</span>}
             </a>
-
             <a href="/daily-sales" className="navigation-item active">
               <span className="navigation-icon">▤</span>
               {!collapsed && <span className="navigation-label">Daily Sales</span>}
               {!collapsed && <span className="active-indicator" />}
             </a>
 
-              <a href="/petty-cash" className="navigation-item">
-                <span className="navigation-icon">▣</span>
-                <span className="navigation-label">Petty Cash</span>
-              </a>
-
-              <a href="/expenses" className="navigation-item">
-                <span className="navigation-icon">⇄</span>
-                <span className="navigation-label">Expenses</span>
-              </a>
-
-              <p className="navigation-heading mt-6">REPORTS</p>
-              <a href="/reports/monthly" className="navigation-item">
-                <span className="navigation-icon">◷</span>
-                <span className="navigation-label">Monthly Report</span>
-               </a>
-              <a href="/reports/yearly" className="navigation-item">
-                <span className="navigation-icon">▥</span>
-                <span className="navigation-label">Yearly Report</span>
-               </a>
-
-            <p className="navigation-heading mt-6">SYSTEM</p>
-
-              <a href="/settings/categories" className="navigation-item">
-                <span className="navigation-icon">⚙</span>
-                <span className="navigation-label">Settings</span>
-               </a>
-               
+            {!collapsed && (
+              <>
+                <p className="navigation-heading mt-6">OTHER MODULES</p>
+                <a href="/petty-cash" className="navigation-item">
+                  <span className="navigation-icon">▣</span>
+                  <span className="navigation-label">Petty Cash</span>
+                </a>
+                <a href="/expenses" className="navigation-item">
+                  <span className="navigation-icon">⇄</span>
+                  <span className="navigation-label">Expenses</span>
+                </a>
+                <p className="navigation-heading mt-6">REPORTS</p>
+                <a href="/reports/monthly" className="navigation-item">
+                  <span className="navigation-icon">◷</span>
+                  <span className="navigation-label">Monthly Report</span>
+                </a>
+                <a href="/reports/yearly" className="navigation-item">
+                  <span className="navigation-icon">▥</span>
+                  <span className="navigation-label">Yearly Report</span>
+                </a>
+              </>
+            )}
           </nav>
 
           <div className="sidebar-bottom">
@@ -567,52 +587,28 @@ function ShiftSummaryContent() {
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <label className={labelClass}>Cash Income (BND) *</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className={inputClass}
-                    value={cashIncome}
-                    onChange={(e) => setCashIncome(e.target.value)}
-                    required
-                  />
+                  <label className={labelClass}>Cash (BND) *</label>
+                  <input type="number" min="0" step="0.01" className={inputClass} value={cashIncome} onChange={(e) => setCashIncome(e.target.value)} required />
                 </div>
                 <div>
                   <label className={labelClass}>BIBD (BND) *</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className={inputClass}
-                    value={bibdIncome}
-                    onChange={(e) => setBibdIncome(e.target.value)}
-                    required
-                  />
+                  <input type="number" min="0" step="0.01" className={inputClass} value={bibdIncome} onChange={(e) => setBibdIncome(e.target.value)} required />
                 </div>
                 <div>
-                  <label className={labelClass}>Card (Day) (BND) *</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className={inputClass}
-                    value={cardDayIncome}
-                    onChange={(e) => setCardDayIncome(e.target.value)}
-                    required
-                  />
+                  <label className={labelClass}>Baiduri Bank (BND) *</label>
+                  <input type="number" min="0" step="0.01" className={inputClass} value={baiduriIncome} onChange={(e) => setBaiduriIncome(e.target.value)} required />
                 </div>
                 <div>
-                  <label className={labelClass}>Card (Night) (BND) *</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className={inputClass}
-                    value={cardNightIncome}
-                    onChange={(e) => setCardNightIncome(e.target.value)}
-                    required
-                  />
+                  <label className={labelClass}>My DST (BND) *</label>
+                  <input type="number" min="0" step="0.01" className={inputClass} value={myDstIncome} onChange={(e) => setMyDstIncome(e.target.value)} required />
+                </div>
+                <div>
+                  <label className={labelClass}>Baiduri Tap2Pay (10 AM–6 PM) (BND) *</label>
+                  <input type="number" min="0" step="0.01" className={inputClass} value={cardDayIncome} onChange={(e) => setCardDayIncome(e.target.value)} required />
+                </div>
+                <div>
+                  <label className={labelClass}>Baiduri Tap2Pay (6 PM–10 PM) (BND) *</label>
+                  <input type="number" min="0" step="0.01" className={inputClass} value={cardNightIncome} onChange={(e) => setCardNightIncome(e.target.value)} required />
                 </div>
               </div>
 
@@ -620,7 +616,7 @@ function ShiftSummaryContent() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-slate-300">OPERATION INCOME</p>
-                    <p className="mt-1 text-[11px] text-slate-400">Cash + BIBD + Card Day + Card Night</p>
+                    <p className="mt-1 text-[11px] text-slate-400">Cash + BIBD + Baiduri Bank + My DST + Tap2Pay Day + Tap2Pay Night</p>
                   </div>
                   <p className="text-3xl font-extrabold tabular-nums md:text-4xl">{money(operationIncome)}</p>
                 </div>
@@ -685,15 +681,17 @@ function ShiftSummaryContent() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[950px] text-left text-xs">
+                <table className="w-full min-w-[1220px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-300/70 text-slate-500">
                       <th className="px-3 py-3 font-bold">Date</th>
                       <th className="px-3 py-3 font-bold">Cashier</th>
                       <th className="px-3 py-3 text-right font-bold">Cash</th>
                       <th className="px-3 py-3 text-right font-bold">BIBD</th>
-                      <th className="px-3 py-3 text-right font-bold">Card Day</th>
-                      <th className="px-3 py-3 text-right font-bold">Card Night</th>
+                      <th className="px-3 py-3 text-right font-bold">Baiduri Bank</th>
+                      <th className="px-3 py-3 text-right font-bold">My DST</th>
+                      <th className="px-3 py-3 text-right font-bold">Tap2Pay Day</th>
+                      <th className="px-3 py-3 text-right font-bold">Tap2Pay Night</th>
                       <th className="px-3 py-3 text-right font-bold">Operation Income</th>
                       <th className="px-3 py-3 text-right font-bold">Action</th>
                     </tr>
@@ -707,6 +705,8 @@ function ShiftSummaryContent() {
                         <td className="px-3 py-4 font-semibold">{shift.cashier_name}</td>
                         <td className="px-3 py-4 text-right tabular-nums">{money(shift.cash_income)}</td>
                         <td className="px-3 py-4 text-right tabular-nums">{money(shift.bibd_income)}</td>
+                        <td className="px-3 py-4 text-right tabular-nums">{money(shift.baiduri_income)}</td>
+                        <td className="px-3 py-4 text-right tabular-nums">{money(shift.my_dst_income)}</td>
                         <td className="px-3 py-4 text-right tabular-nums">{money(shift.card_day_income)}</td>
                         <td className="px-3 py-4 text-right tabular-nums">{money(shift.card_night_income)}</td>
                         <td className="px-3 py-4 text-right font-extrabold tabular-nums">{money(shift.operation_income)}</td>

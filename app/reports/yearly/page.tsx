@@ -37,6 +37,8 @@ type Shift = {
   tills_amount: number;
   cash_income: number;
   bibd_income: number;
+  baiduri_income: number;
+  my_dst_income: number;
   card_day_income: number;
   card_night_income: number;
   operation_income: number;
@@ -97,7 +99,7 @@ export default function YearlyReportPage() {
     setErrorMessage("");
     const { data: userData, error: authError } = await supabase.auth.getUser();
     if (authError || !userData.user) {
-      router.replace("/");
+      router.replace("/login");
       return;
     }
     setEmail(userData.user.email ?? "");
@@ -115,7 +117,7 @@ export default function YearlyReportPage() {
         .limit(10000),
       (supabase as any)
         .from("daily_sales_shifts")
-        .select("id, branch_id, transaction_date, cashier_name, tills_amount, cash_income, bibd_income, card_day_income, card_night_income, operation_income")
+        .select("id, branch_id, transaction_date, cashier_name, tills_amount, cash_income, bibd_income, baiduri_income, my_dst_income, card_day_income, card_night_income, operation_income")
         .gte("transaction_date", start)
         .lte("transaction_date", end)
         .order("transaction_date", { ascending: true })
@@ -232,13 +234,10 @@ export default function YearlyReportPage() {
   const legacyPaymentTotal = (method: string) => sumBy(legacyPayments.filter((item) => item.payment_method === method), (item) => item.amount);
   const cashTotal = sumBy(shifts, (item) => item.cash_income) + legacyPaymentTotal("CASH");
   const bibdTotal = sumBy(shifts, (item) => item.bibd_income) + legacyPaymentTotal("BIBD");
-  const cardDayTotal = sumBy(shifts, (item) => item.card_day_income);
-  const cardNightTotal = sumBy(shifts, (item) => item.card_night_income);
-  const baiduriTotal = legacyPaymentTotal("BAIDURI");
-  const myDstTotal = legacyPaymentTotal("MY_DST");
-  const tap2PayDayTotal = legacyPaymentTotal("BAIDURI_TAP2PAY_10_6");
-  const tap2PayNightTotal = legacyPaymentTotal("BAIDURI_TAP2PAY_6_10");
-  const otherLegacyPayments = baiduriTotal + myDstTotal + tap2PayDayTotal + tap2PayNightTotal + legacyPaymentTotal("FOC") + legacyPaymentTotal("SOCIAL_MEDIA");
+  const baiduriTotal = sumBy(shifts, (item) => item.baiduri_income) + legacyPaymentTotal("BAIDURI");
+  const myDstTotal = sumBy(shifts, (item) => item.my_dst_income) + legacyPaymentTotal("MY_DST");
+  const tap2PayDayTotal = sumBy(shifts, (item) => item.card_day_income) + legacyPaymentTotal("BAIDURI_TAP2PAY_10_6") + legacyPaymentTotal("CARD_DAY");
+  const tap2PayNightTotal = sumBy(shifts, (item) => item.card_night_income) + legacyPaymentTotal("BAIDURI_TAP2PAY_6_10") + legacyPaymentTotal("CARD_NIGHT");
   const pettyCashOut = sumBy(pettyCash.filter((item) => item.transaction_type === "CASH_OUT"), (item) => item.amount);
   const bankExpenses = sumBy(expenses, (item) => item.amount);
   const totalExpenses = pettyCashOut + bankExpenses;
@@ -253,7 +252,7 @@ export default function YearlyReportPage() {
 
   async function handleLogout() {
     await supabase.auth.signOut();
-    router.replace("/");
+    router.replace("/login");
     router.refresh();
   }
 
@@ -305,8 +304,8 @@ export default function YearlyReportPage() {
           </section>
 
           <section className={`${panel} mb-5`}>
-            <div className="mb-4"><h3 className="text-base font-extrabold">Annual Payment Summary</h3><p className="mt-1 text-xs text-slate-500">Four current shift payment fields. Older bill payment methods are grouped as Other Methods.</p></div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{[{ label: "Cash", value: cashTotal }, { label: "BIBD", value: bibdTotal }, { label: "Card (Day)", value: cardDayTotal }, { label: "Card (Night)", value: cardNightTotal }, { label: "Other Methods (Old Bills)", value: otherLegacyPayments }].map((item) => <div key={item.label} className="rounded-2xl border border-slate-300/20 bg-white/20 p-4"><p className="text-xs text-slate-500">{item.label}</p><strong className="mt-2 block text-lg">{money(item.value)}</strong></div>)}</div>
+            <div className="mb-4"><h3 className="text-base font-extrabold">Annual Payment Summary</h3><p className="mt-1 text-xs text-slate-500">Six payment methods, including Baiduri Bank, My DST and Baiduri Tap2Pay.</p></div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{[{ label: "Cash", value: cashTotal }, { label: "BIBD", value: bibdTotal }, { label: "Baiduri Bank", value: baiduriTotal }, { label: "My DST", value: myDstTotal }, { label: "Baiduri Tap2Pay (10 AM–6 PM)", value: tap2PayDayTotal }, { label: "Baiduri Tap2Pay (6 PM–10 PM)", value: tap2PayNightTotal }].map((item) => <div key={item.label} className="rounded-2xl border border-slate-300/20 bg-white/20 p-4"><p className="text-xs text-slate-500">{item.label}</p><strong className="mt-2 block text-lg">{money(item.value)}</strong></div>)}</div>
           </section>
 
           <section className={`${panel} mb-5`}>

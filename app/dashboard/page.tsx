@@ -49,6 +49,8 @@ type DailySalesShift = {
   tills_amount: number;
   cash_income: number;
   bibd_income: number;
+  baiduri_income: number;
+  my_dst_income: number;
   card_day_income: number;
   card_night_income: number;
   operation_income: number;
@@ -93,7 +95,7 @@ const menuGroups = [
     title: "MAIN",
     items: [
       { name: "Dashboard", icon: "▦", route: "/dashboard" },
-      { name: "Daily Sales", icon: "▤", route: "/daily-sales" },
+      { name: "Daily Sales", icon: "▤", route: "/daily-sales/berakas" },
       { name: "Petty Cash", icon: "▣", route: "/petty-cash" },
       { name: "Expenses", icon: "⇄", route: "/expenses" },
     ],
@@ -114,22 +116,20 @@ const menuGroups = [
 ];
 
 const PAYMENT_METHODS = [
-  { code: "CASH", label: "Cash" },
-  { code: "BIBD", label: "BIBD" },
-  { code: "BAIDURI", label: "Baiduri" },
-  { code: "MY_DST", label: "My DST" },
+  { code: "CASH", label: "Cash", legacyCodes: [] },
+  { code: "BIBD", label: "BIBD", legacyCodes: [] },
+  { code: "BAIDURI", label: "Baiduri Bank", legacyCodes: [] },
+  { code: "MY_DST", label: "My DST", legacyCodes: [] },
   {
     code: "BAIDURI_TAP2PAY_10_6",
-    label: "Baiduri Tap2Pay 10AM–6PM",
+    legacyCodes: ["CARD_DAY"],
+    label: "Baiduri Tap2Pay (10 AM–6 PM)",
   },
   {
     code: "BAIDURI_TAP2PAY_6_10",
-    label: "Baiduri Tap2Pay 6PM–10PM",
+    legacyCodes: ["CARD_NIGHT"],
+    label: "Baiduri Tap2Pay (6 PM–10 PM)",
   },
-  { code: "FOC", label: "FOC" },
-  { code: "SOCIAL_MEDIA", label: "Social Media" },
-  { code: "CARD_DAY", label: "Card (Day)" },
-  { code: "CARD_NIGHT", label: "Card (Night)" },
 ];
 
 /* =========================================
@@ -290,7 +290,7 @@ export default function DashboardPage() {
       await supabase.auth.getUser();
 
     if (authError || !userData.user) {
-      router.replace("/");
+      router.replace("/login");
       return;
     }
 
@@ -336,6 +336,8 @@ export default function DashboardPage() {
           tills_amount,
           cash_income,
           bibd_income,
+          baiduri_income,
+          my_dst_income,
           card_day_income,
           card_night_income,
           operation_income,
@@ -579,17 +581,25 @@ export default function DashboardPage() {
 
   const shiftPaymentFields: Record<
     string,
-    "cash_income" | "bibd_income" | "card_day_income" | "card_night_income"
+    | "cash_income"
+    | "bibd_income"
+    | "baiduri_income"
+    | "my_dst_income"
+    | "card_day_income"
+    | "card_night_income"
   > = {
     CASH: "cash_income",
     BIBD: "bibd_income",
-    CARD_DAY: "card_day_income",
-    CARD_NIGHT: "card_night_income",
+    BAIDURI: "baiduri_income",
+    MY_DST: "my_dst_income",
+    BAIDURI_TAP2PAY_10_6: "card_day_income",
+    BAIDURI_TAP2PAY_6_10: "card_night_income",
   };
 
   const paymentSummary = PAYMENT_METHODS.map((method) => {
-    const matching = payments.filter(
-      (item) => item.payment_method === method.code
+    const acceptedCodes = [method.code, ...(method.legacyCodes ?? [])];
+    const matching = payments.filter((item) =>
+      acceptedCodes.includes(item.payment_method)
     );
 
     const shiftField = shiftPaymentFields[method.code];
@@ -608,9 +618,10 @@ export default function DashboardPage() {
     };
   });
 
-  const totalPayments =
-    sumBy(payments, (item) => Number(item.amount)) +
-    sumBy(shifts, (item) => Number(item.operation_income));
+  // Only the six actual receipt methods count as recorded payments.
+  // Historical FOC / Social Media codes remain in the legacy data but are
+  // deliberately not presented as money received.
+  const totalPayments = sumBy(paymentSummary, (item) => item.amount);
 
   const maxPayment = Math.max(
     1,
@@ -762,7 +773,7 @@ export default function DashboardPage() {
 
   async function handleLogout() {
     await supabase.auth.signOut();
-    router.replace("/");
+    router.replace("/login");
     router.refresh();
   }
 
@@ -1224,8 +1235,7 @@ export default function DashboardPage() {
                 </div>
 
                 <p className="mt-2 text-[10px] opacity-50">
-                  Includes Cash, BIBD, Card Day and Card Night from Shift Summary,
-                  plus payment methods from historical bill records.
+                  Includes Cash, BIBD, Baiduri Bank, My DST and Baiduri Tap2Pay Day/Night. FOC is not counted as payment received.
                 </p>
               </div>
             </article>
