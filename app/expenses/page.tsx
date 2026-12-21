@@ -313,7 +313,7 @@ const [viewingReceipt, setViewingReceipt] =
       await supabase.auth.getUser();
 
     if (authError || !userData.user) {
-      router.replace("/login");
+      router.replace("/");
       return;
     }
 
@@ -1575,7 +1575,7 @@ async function deleteReceipt(receipt: Receipt) {
 
   async function handleLogout() {
     await supabase.auth.signOut();
-    router.replace("/login");
+    router.replace("/");
     router.refresh();
   }
 

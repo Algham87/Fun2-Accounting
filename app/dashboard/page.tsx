@@ -290,7 +290,7 @@ export default function DashboardPage() {
       await supabase.auth.getUser();
 
     if (authError || !userData.user) {
-      router.replace("/login");
+      router.replace("/");
       return;
     }
 
@@ -762,7 +762,7 @@ export default function DashboardPage() {
 
   async function handleLogout() {
     await supabase.auth.signOut();
-    router.replace("/login");
+    router.replace("/");
     router.refresh();
   }
 

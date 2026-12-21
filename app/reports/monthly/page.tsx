@@ -129,7 +129,7 @@ export default function MonthlyReportPage() {
 
     const { data: userData, error: authError } = await supabase.auth.getUser();
     if (authError || !userData.user) {
-      router.replace("/login");
+      router.replace("/");
       return;
     }
     setEmail(userData.user.email ?? "");
@@ -287,7 +287,7 @@ export default function MonthlyReportPage() {
 
   async function handleLogout() {
     await supabase.auth.signOut();
-    router.replace("/login");
+    router.replace("/");
     router.refresh();
   }
 

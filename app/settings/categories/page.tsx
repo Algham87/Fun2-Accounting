@@ -105,7 +105,7 @@ export default function CategoryManagementPage() {
       await supabase.auth.getUser();
 
     if (authError || !userData.user) {
-      router.replace("/login");
+      router.replace("/");
       return;
     }
 
@@ -355,7 +355,7 @@ export default function CategoryManagementPage() {
 
   async function handleLogout() {
     await supabase.auth.signOut();
-    router.replace("/login");
+    router.replace("/");
     router.refresh();
   }
 

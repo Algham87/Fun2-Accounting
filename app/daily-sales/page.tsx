@@ -31,7 +31,7 @@ export default function DailySalesPage() {
         await supabase.auth.getUser();
 
       if (authError || !userData.user) {
-        router.replace("/login");
+        router.replace("/");
         return;
       }
 
@@ -62,7 +62,7 @@ export default function DailySalesPage() {
 
   async function handleLogout() {
     await supabase.auth.signOut();
-    router.replace("/login");
+    router.replace("/");
     router.refresh();
   }
 

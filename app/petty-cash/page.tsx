@@ -200,7 +200,7 @@ export default function PettyCashPage() {
       await supabase.auth.getUser();
 
     if (authError || !userData.user) {
-      router.replace("/login");
+      router.replace("/");
       return;
     }
 
@@ -766,7 +766,7 @@ export default function PettyCashPage() {
 
   async function handleLogout() {
     await supabase.auth.signOut();
-    router.replace("/login");
+    router.replace("/");
     router.refresh();
   }
 

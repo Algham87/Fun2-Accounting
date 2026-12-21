@@ -97,7 +97,7 @@ export default function YearlyReportPage() {
     setErrorMessage("");
     const { data: userData, error: authError } = await supabase.auth.getUser();
     if (authError || !userData.user) {
-      router.replace("/login");
+      router.replace("/");
       return;
     }
     setEmail(userData.user.email ?? "");
@@ -253,7 +253,7 @@ export default function YearlyReportPage() {
 
   async function handleLogout() {
     await supabase.auth.signOut();
-    router.replace("/login");
+    router.replace("/");
     router.refresh();
   }
 
