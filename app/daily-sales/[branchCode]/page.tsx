@@ -429,10 +429,6 @@ function ShiftSummaryContent() {
               {!collapsed && <span className="navigation-label">Daily Sales</span>}
               {!collapsed && <span className="active-indicator" />}
             </a>
-
-            {!collapsed && (
-              <>
-                <p className="navigation-heading mt-6">OTHER MODULES</p>
                 <a href="/petty-cash" className="navigation-item">
                   <span className="navigation-icon">▣</span>
                   <span className="navigation-label">Petty Cash</span>
@@ -450,8 +446,12 @@ function ShiftSummaryContent() {
                   <span className="navigation-icon">▥</span>
                   <span className="navigation-label">Yearly Report</span>
                 </a>
-              </>
-            )}
+                <p className="navigation-heading mt-6">SYSTEM</p>
+
+              <a href="/settings/categories" className="navigation-item">
+                <span className="navigation-icon">⚙</span>
+                <span className="navigation-label">Settings</span>
+            </a>
           </nav>
 
           <div className="sidebar-bottom">
