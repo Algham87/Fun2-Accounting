@@ -144,10 +144,9 @@ export default function PettyCashPage() {
   const [supplierName, setSupplierName] = useState("");
   const [description, setDescription] = useState("");
   const [allocation, setAllocation] =
-    useState<Allocation>("GENERAL");
+    useState<Allocation | "">("");
 
   const [amount, setAmount] = useState("");
-  const [remarks, setRemarks] = useState("");
 
   /* FILTERS */
 
@@ -371,9 +370,8 @@ export default function PettyCashPage() {
 
       if (term) {
         const searchable = [
-          item.description,
+          item.description ?? "",
           item.supplier_name ?? "",
-          item.remarks ?? "",
           categoryName(item.category_id),
         ]
           .join(" ")
@@ -556,6 +554,11 @@ export default function PettyCashPage() {
       setSupplierName("");
       setDescription("");
       setAllocation("GENERAL");
+    } else {
+      setCategoryId("");
+      setSupplierName("");
+      setDescription("");
+      setAllocation("");
     }
   }
 
@@ -570,9 +573,8 @@ export default function PettyCashPage() {
     setCategoryId("");
     setSupplierName("");
     setDescription("");
-    setAllocation("GENERAL");
+    setAllocation("");
     setAmount("");
-    setRemarks("");
   }
 
   /* =========================================
@@ -592,7 +594,6 @@ export default function PettyCashPage() {
     setAllocation(item.allocation);
 
     setAmount(String(item.amount));
-    setRemarks(item.remarks ?? "");
 
     setErrorMessage("");
     setSuccessMessage("");
@@ -615,11 +616,13 @@ export default function PettyCashPage() {
     setErrorMessage("");
     setSuccessMessage("");
 
+    // Account tetap wajib agar transaksi terhubung ke akun Petty Cash.
     if (!selectedAccountId) {
       setErrorMessage("Pilih akun Petty Cash terlebih dahulu.");
       return;
     }
 
+    // Tanggal dan jumlah tetap wajib untuk pencatatan transaksi.
     if (!transactionDate) {
       setErrorMessage("Tanggal transaksi wajib diisi.");
       return;
@@ -627,33 +630,30 @@ export default function PettyCashPage() {
 
     const numericAmount = Number(amount);
 
-    if (
-      !Number.isFinite(numericAmount) ||
-      numericAmount <= 0
-    ) {
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       setErrorMessage(
         "Jumlah transaksi harus lebih besar dari BND 0.00."
       );
       return;
     }
 
-    if (
-      transactionType === "CASH_OUT" &&
-      !description.trim()
-    ) {
-      setErrorMessage(
-        "Description / Item Purchased wajib diisi untuk Cash Out."
-      );
-      return;
-    }
+    // Untuk Cash Out, hanya Category dan Allocation yang wajib
+    // pada bagian detail transaksi.
+    if (transactionType === "CASH_OUT") {
+      if (!categoryId) {
+        setErrorMessage("Category wajib dipilih.");
+        return;
+      }
 
-    if (
-      transactionType === "CASH_OUT" &&
-      categoryId &&
-      !categories.some((category) => category.id === categoryId)
-    ) {
-      setErrorMessage("Kategori tidak valid.");
-      return;
+      if (!categories.some((category) => category.id === categoryId)) {
+        setErrorMessage("Kategori tidak valid.");
+        return;
+      }
+
+      if (!allocation) {
+        setErrorMessage("Allocation wajib dipilih.");
+        return;
+      }
     }
 
     setSaving(true);
@@ -665,16 +665,15 @@ export default function PettyCashPage() {
         account_id: selectedAccountId,
         transaction_date: transactionDate,
         transaction_type: transactionType,
-        category_id: isCashIn ? null : categoryId || null,
+        category_id: isCashIn ? null : categoryId,
         supplier_name: isCashIn
           ? null
           : supplierName.trim() || null,
         description: isCashIn
           ? "Penambahan saldo"
           : description.trim(),
-        allocation: isCashIn ? "GENERAL" : allocation,
+        allocation: isCashIn ? "GENERAL" : (allocation as Allocation),
         amount: numericAmount,
-        remarks: remarks.trim() || null,
         updated_at: new Date().toISOString(),
       };
 
@@ -708,7 +707,7 @@ export default function PettyCashPage() {
       resetTransactionForm();
 
       await loadData();
-
+      
       setSuccessMessage(message);
     } catch (error) {
       setErrorMessage(errorText(error));
@@ -1112,12 +1111,17 @@ export default function PettyCashPage() {
                       Opening Balance (BND) *
                     </label>
                     <input
-                      type="number"
-                      min="0"
-                      step="0.01"
+                      type="text"
+                      inputMode="decimal"
                       className={inputClass}
+                      placeholder="0.00"
                       value={openingBalance}
-                      onChange={(e) => setOpeningBalance(e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (/^\d*\.?\d{0,2}$/.test(value)) {
+                          setOpeningBalance(value);
+                        }
+                      }}
                       required
                     />
                   </div>
@@ -1292,13 +1296,17 @@ export default function PettyCashPage() {
                       Amount (BND) *
                     </label>
                     <input
-                      type="number"
-                      min="0.01"
-                      step="0.01"
+                      type="text"
+                      inputMode="decimal"
                       className={inputClass}
                       placeholder="0.00"
                       value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (/^\d*\.?\d{0,2}$/.test(value)) {
+                          setAmount(value);
+                        }
+                      }}
                       required
                     />
                   </div>
@@ -1315,7 +1323,7 @@ export default function PettyCashPage() {
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
                       <label className={labelClass}>
-                        Category
+                        Category *
                       </label>
                       <select
                         className={inputClass}
@@ -1323,6 +1331,7 @@ export default function PettyCashPage() {
                         onChange={(e) =>
                           setCategoryId(e.target.value)
                         }
+                        required
                       >
                         <option value="">Select Category</option>
                         {categories.map((category) => (
@@ -1356,9 +1365,11 @@ export default function PettyCashPage() {
                         className={inputClass}
                         value={allocation}
                         onChange={(e) =>
-                          setAllocation(e.target.value as Allocation)
+                          setAllocation(e.target.value as Allocation | "")
                         }
+                        required
                       >
+                        <option value="">Select Allocation</option>
                         <option value="GENERAL">General</option>
                         <option value="BERAKAS">Berakas</option>
                         <option value="BABURAJA">Baburaja</option>
@@ -1368,58 +1379,20 @@ export default function PettyCashPage() {
 
                     <div>
                       <label className={labelClass}>
-                        Description / Item Purchased *
+                        Description / Item Purchased
                       </label>
                       <input
                         type="text"
                         className={inputClass}
-                        placeholder="Example: Cleaning materials"
+                        placeholder="Example: Cleaning materials (Optional)"
                         value={description}
                         onChange={(e) =>
                           setDescription(e.target.value)
                         }
-                        required
                       />
                     </div>
                   </div>
 
-                  <div className="mt-4">
-                    <label className={labelClass}>
-                      Remarks (Optional)
-                    </label>
-                    <textarea
-                      className={`${inputClass} min-h-20 resize-y`}
-                      placeholder="Additional notes if needed..."
-                      value={remarks}
-                      onChange={(e) => setRemarks(e.target.value)}
-                    />
-                  </div>
-                </section>
-              )}
-
-              {/* CASH IN REMARKS ONLY */}
-              {transactionType === "CASH_IN" && (
-                <section className={panelClass}>
-                  <div>
-                    <h3 className="text-base font-extrabold">
-                      Remarks
-                    </h3>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Optional note for this cash replenishment.
-                    </p>
-                  </div>
-
-                  <div className="mt-4">
-                    <label className={labelClass}>
-                      Remarks (Optional)
-                    </label>
-                    <textarea
-                      className={`${inputClass} min-h-20 resize-y`}
-                      placeholder="Example: Cash replenishment from owner..."
-                      value={remarks}
-                      onChange={(e) => setRemarks(e.target.value)}
-                    />
-                  </div>
                 </section>
               )}
 
@@ -1438,7 +1411,7 @@ export default function PettyCashPage() {
                   <p className="mt-1 text-[10px] text-slate-500">
                     {transactionType === "CASH_IN"
                       ? "Only account, date and amount are required."
-                      : "Check the description and amount before saving."}
+                      : "Category, Allocation, account, date and amount are required."}
                   </p>
                 </div>
 
@@ -1622,9 +1595,9 @@ export default function PettyCashPage() {
                   <thead>
                     <tr className="border-b border-slate-300/30 text-slate-500">
                       <th className="px-3 py-4">Date</th>
-                      <th className="px-3 py-4">Description</th>
-                      <th className="px-3 py-4">Supplier</th>
                       <th className="px-3 py-4">Category</th>
+                      <th className="px-3 py-4">Supplier</th>
+                      <th className="px-3 py-4">Description</th>
                       <th className="px-3 py-4">Allocation</th>
                       <th className="px-3 py-4 text-center">Type</th>
                       <th className="px-3 py-4 text-right">Amount</th>
@@ -1642,16 +1615,16 @@ export default function PettyCashPage() {
                           {dateLabel(item.transaction_date)}
                         </td>
 
-                        <td className="max-w-48 truncate px-3 py-4 font-medium">
-                          {item.description}
+                        <td className="px-3 py-4">
+                          {categoryName(item.category_id)}
                         </td>
 
                         <td className="max-w-40 truncate px-3 py-4">
                           {item.supplier_name || "—"}
                         </td>
 
-                        <td className="px-3 py-4">
-                          {categoryName(item.category_id)}
+                        <td className="max-w-48 truncate px-3 py-4 font-medium">
+                          {item.description || "—"}
                         </td>
 
                         <td className="px-3 py-4">

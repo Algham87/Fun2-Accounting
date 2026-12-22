@@ -81,13 +81,23 @@ function ShiftSummaryContent() {
   const [transactionDate, setTransactionDate] = useState("");
   const [cashierName, setCashierName] = useState("");
   const [tillsAmount, setTillsAmount] = useState("300.00");
-  const [cashIncome, setCashIncome] = useState("0.00");
-  const [bibdIncome, setBibdIncome] = useState("0.00");
-  const [baiduriIncome, setBaiduriIncome] = useState("0.00");
-  const [myDstIncome, setMyDstIncome] = useState("0.00");
-  const [cardDayIncome, setCardDayIncome] = useState("0.00");
-  const [cardNightIncome, setCardNightIncome] = useState("0.00");
+  const [cashIncome, setCashIncome] = useState("");
+  const [bibdIncome, setBibdIncome] = useState("");
+  const [baiduriIncome, setBaiduriIncome] = useState("");
+  const [myDstIncome, setMyDstIncome] = useState("");
+  const [cardDayIncome, setCardDayIncome] = useState("");
+  const [cardNightIncome, setCardNightIncome] = useState("");
   const [remarks, setRemarks] = useState("");
+
+  // Cashier options are determined by the currently selected branch.
+  const normalizedBranch = `${branch?.branch_code ?? ""} ${branch?.branch_name ?? ""}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  const cashierOptions = normalizedBranch.includes("baburaja")
+    ? ["Agnes", "Aqeys"]
+    : normalizedBranch.includes("berakas")
+      ? ["Abriana", "Chee"]
+      : [];
 
   const [editingShiftId, setEditingShiftId] = useState<string | null>(null);
   const [shifts, setShifts] = useState<ShiftRecord[]>([]);
@@ -554,24 +564,42 @@ function ShiftSummaryContent() {
                 </div>
                 <div>
                   <label className={labelClass}>Cashier *</label>
-                  <input
-                    type="text"
+                  <select
                     className={inputClass}
-                    placeholder="Cashier name"
                     value={cashierName}
                     onChange={(e) => setCashierName(e.target.value)}
                     required
-                  />
+                  >
+                    <option value="" disabled>
+                      Select cashier
+                    </option>
+                    {cashierOptions.map((cashier) => (
+                      <option key={cashier} value={cashier}>
+                        {cashier}
+                      </option>
+                    ))}
+                  </select>
+                  {cashierOptions.length === 0 && (
+                    <p className="mt-1 text-xs text-amber-600">
+                      Cashier options are not configured for this branch.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className={labelClass}>Tills / Opening Cash (BND)</label>
                   <input
-                    type="number"
-                    min="0"
-                    step="0.01"
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0.00"
                     className={inputClass}
                     value={tillsAmount}
-                    onChange={(e) => setTillsAmount(e.target.value)}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (/^\d*\.?\d{0,2}$/.test(value)) {
+                        setTillsAmount(value);
+                      }
+                    }}
                     required
                   />
                   <p className="mt-1 text-[11px] text-slate-500">Uang awal laci kas. Tidak termasuk Operation Income.</p>
@@ -588,27 +616,69 @@ function ShiftSummaryContent() {
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
                   <label className={labelClass}>Cash (BND) *</label>
-                  <input type="number" min="0" step="0.01" className={inputClass} value={cashIncome} onChange={(e) => setCashIncome(e.target.value)} required />
+                  <input type="text"
+                    inputMode="decimal" placeholder="0.00" className={inputClass} value={cashIncome}
+                    onFocus={(e) => e.currentTarget.select()} onChange={(e) => {
+                      const value = e.target.value;
+                      if (/^\d*\.?\d{0,2}$/.test(value)) {
+                        setCashIncome(value);
+                      }
+                    }} required />
                 </div>
                 <div>
                   <label className={labelClass}>BIBD (BND) *</label>
-                  <input type="number" min="0" step="0.01" className={inputClass} value={bibdIncome} onChange={(e) => setBibdIncome(e.target.value)} required />
+                  <input type="text"
+                    inputMode="decimal" placeholder="0.00" className={inputClass} value={bibdIncome}
+                    onFocus={(e) => e.currentTarget.select()} onChange={(e) => {
+                      const value = e.target.value;
+                      if (/^\d*\.?\d{0,2}$/.test(value)) {
+                        setBibdIncome(value);
+                      }
+                    }} required />
                 </div>
                 <div>
                   <label className={labelClass}>Baiduri Bank (BND) *</label>
-                  <input type="number" min="0" step="0.01" className={inputClass} value={baiduriIncome} onChange={(e) => setBaiduriIncome(e.target.value)} required />
+                  <input type="text"
+                    inputMode="decimal" placeholder="0.00" className={inputClass} value={baiduriIncome}
+                    onFocus={(e) => e.currentTarget.select()} onChange={(e) => {
+                      const value = e.target.value;
+                      if (/^\d*\.?\d{0,2}$/.test(value)) {
+                        setBaiduriIncome(value);
+                      }
+                    }} required />
                 </div>
                 <div>
                   <label className={labelClass}>My DST (BND) *</label>
-                  <input type="number" min="0" step="0.01" className={inputClass} value={myDstIncome} onChange={(e) => setMyDstIncome(e.target.value)} required />
+                  <input type="text"
+                    inputMode="decimal" placeholder="0.00" className={inputClass} value={myDstIncome}
+                    onFocus={(e) => e.currentTarget.select()} onChange={(e) => {
+                      const value = e.target.value;
+                      if (/^\d*\.?\d{0,2}$/.test(value)) {
+                        setMyDstIncome(value);
+                      }
+                    }} required />
                 </div>
                 <div>
                   <label className={labelClass}>Baiduri Tap2Pay (10 AM–6 PM) (BND) *</label>
-                  <input type="number" min="0" step="0.01" className={inputClass} value={cardDayIncome} onChange={(e) => setCardDayIncome(e.target.value)} required />
+                  <input type="text"
+                    inputMode="decimal" placeholder="0.00" className={inputClass} value={cardDayIncome}
+                    onFocus={(e) => e.currentTarget.select()} onChange={(e) => {
+                      const value = e.target.value;
+                      if (/^\d*\.?\d{0,2}$/.test(value)) {
+                        setCardDayIncome(value);
+                      }
+                    }} required />
                 </div>
                 <div>
                   <label className={labelClass}>Baiduri Tap2Pay (6 PM–10 PM) (BND) *</label>
-                  <input type="number" min="0" step="0.01" className={inputClass} value={cardNightIncome} onChange={(e) => setCardNightIncome(e.target.value)} required />
+                  <input type="text"
+                    inputMode="decimal" placeholder="0.00" className={inputClass} value={cardNightIncome}
+                    onFocus={(e) => e.currentTarget.select()} onChange={(e) => {
+                      const value = e.target.value;
+                      if (/^\d*\.?\d{0,2}$/.test(value)) {
+                        setCardNightIncome(value);
+                      }
+                    }} required />
                 </div>
               </div>
 
