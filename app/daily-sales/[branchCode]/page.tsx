@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -44,6 +45,7 @@ function displayDate(value: string) {
   if (!value) return "—";
   const date = new Date(`${value}T00:00:00`);
   if (Number.isNaN(date.getTime())) return value;
+
   return date.toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "short",
@@ -81,18 +83,21 @@ function ShiftSummaryContent() {
   const [transactionDate, setTransactionDate] = useState("");
   const [cashierName, setCashierName] = useState("");
   const [tillsAmount, setTillsAmount] = useState("300.00");
+
   const [cashIncome, setCashIncome] = useState("");
   const [bibdIncome, setBibdIncome] = useState("");
   const [baiduriIncome, setBaiduriIncome] = useState("");
   const [myDstIncome, setMyDstIncome] = useState("");
   const [cardDayIncome, setCardDayIncome] = useState("");
   const [cardNightIncome, setCardNightIncome] = useState("");
+
   const [remarks, setRemarks] = useState("");
 
-  // Cashier options are determined by the currently selected branch.
-  const normalizedBranch = `${branch?.branch_code ?? ""} ${branch?.branch_name ?? ""}`
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
+  const normalizedBranch =
+    `${branch?.branch_code ?? ""} ${branch?.branch_name ?? ""}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+
   const cashierOptions = normalizedBranch.includes("baburaja")
     ? ["Agnes", "Aqeys"]
     : normalizedBranch.includes("berakas")
@@ -107,14 +112,21 @@ function ShiftSummaryContent() {
   const operationIncome = useMemo(
     () =>
       roundMoney(
-          (Number(cashIncome) || 0) +
+        (Number(cashIncome) || 0) +
           (Number(bibdIncome) || 0) +
           (Number(baiduriIncome) || 0) +
           (Number(myDstIncome) || 0) +
           (Number(cardDayIncome) || 0) +
           (Number(cardNightIncome) || 0)
       ),
-    [cashIncome, bibdIncome, baiduriIncome, myDstIncome, cardDayIncome, cardNightIncome]
+    [
+      cashIncome,
+      bibdIncome,
+      baiduriIncome,
+      myDstIncome,
+      cardDayIncome,
+      cardNightIncome,
+    ]
   );
 
   const panelClass =
@@ -133,8 +145,6 @@ function ShiftSummaryContent() {
   const loadShifts = useCallback(async (branchId: string) => {
     setErrorMessage("");
 
-    // The new shift-summary table is deliberately separate from legacy
-    // per-bill records in daily_sales and sales_payments.
     const { data, error } = await (supabase as any)
       .from("daily_sales_shifts")
       .select(
@@ -159,12 +169,12 @@ function ShiftSummaryContent() {
     const saved = localStorage.getItem("fun2-dashboard-theme");
     setDarkMode(saved === "dark");
     setThemeReady(true);
-
     setTransactionDate(todayLocal());
   }, []);
 
   useEffect(() => {
     if (!themeReady) return;
+
     localStorage.setItem(
       "fun2-dashboard-theme",
       darkMode ? "dark" : "light"
@@ -182,13 +192,11 @@ function ShiftSummaryContent() {
         router.replace("/login");
         return;
       }
+
       if (cancelled) return;
 
       setEmail(userData.user.email ?? "");
 
-      // Resolve the URL segment against both branch_code and branch_name.
-      // This supports routes such as /daily-sales/baburaja even when the
-      // database stores the branch name with spaces or uses a short code.
       const { data: branchRows, error } = await supabase
         .from("branches")
         .select("id, branch_code, branch_name")
@@ -196,16 +204,20 @@ function ShiftSummaryContent() {
 
       if (cancelled) return;
 
-      const normalizeBranchKey = (value: string | null | undefined) =>
+      const normalizeBranchKey = (
+        value: string | null | undefined
+      ) =>
         String(value ?? "")
           .trim()
           .toLowerCase()
           .replace(/[^a-z0-9]/g, "");
 
       const routeKey = normalizeBranchKey(branchCode);
-      const matchedBranch = (branchRows ?? []).find((item) =>
-        normalizeBranchKey(item.branch_code) === routeKey ||
-        normalizeBranchKey(item.branch_name) === routeKey
+
+      const matchedBranch = (branchRows ?? []).find(
+        (item) =>
+          normalizeBranchKey(item.branch_code) === routeKey ||
+          normalizeBranchKey(item.branch_name) === routeKey
       );
 
       if (error || !matchedBranch) {
@@ -218,12 +230,15 @@ function ShiftSummaryContent() {
       }
 
       const selectedBranch = matchedBranch as Branch;
+
       setBranch(selectedBranch);
       await loadShifts(selectedBranch.id);
+
       if (!cancelled) setLoading(false);
     }
 
     initialize();
+
     return () => {
       cancelled = true;
     };
@@ -233,12 +248,14 @@ function ShiftSummaryContent() {
     setTransactionDate(todayLocal());
     setCashierName("");
     setTillsAmount("300.00");
+
     setCashIncome("0.00");
     setBibdIncome("0.00");
     setBaiduriIncome("0.00");
     setMyDstIncome("0.00");
     setCardDayIncome("0.00");
     setCardNightIncome("0.00");
+
     setRemarks("");
     setEditingShiftId(null);
   }
@@ -246,30 +263,42 @@ function ShiftSummaryContent() {
   function startEdit(shift: ShiftRecord) {
     setErrorMessage("");
     setSuccessMessage("");
+
     setEditingShiftId(shift.id);
     setTransactionDate(shift.transaction_date);
     setCashierName(shift.cashier_name);
     setTillsAmount(String(shift.tills_amount));
+
     setCashIncome(String(shift.cash_income));
     setBibdIncome(String(shift.bibd_income));
     setBaiduriIncome(String(shift.baiduri_income));
     setMyDstIncome(String(shift.my_dst_income));
     setCardDayIncome(String(shift.card_day_income));
     setCardNightIncome(String(shift.card_night_income));
+
     setRemarks(shift.remarks ?? "");
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function parseNonNegative(label: string, value: string) {
+    // Input kosong otomatis dianggap 0.
+    if (value.trim() === "") {
+      return 0;
+    }
+
     const parsed = Number(value);
+
     if (!Number.isFinite(parsed) || parsed < 0) {
       throw new Error(`${label} harus berupa angka 0 atau lebih.`);
     }
+
     return roundMoney(parsed);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     setErrorMessage("");
     setSuccessMessage("");
 
@@ -289,35 +318,56 @@ function ShiftSummaryContent() {
     }
 
     if (operationIncome <= 0) {
-      setErrorMessage("Operation Income harus lebih besar dari BND 0.00.");
+      setErrorMessage(
+        "Operation Income harus lebih besar dari BND 0.00."
+      );
       return;
     }
 
     let payload: Record<string, unknown>;
+
     try {
       payload = {
         branch_id: branch.id,
         transaction_date: transactionDate,
         cashier_name: cashierName.trim(),
+
         tills_amount: parseNonNegative("Tills", tillsAmount),
+
         cash_income: parseNonNegative("Cash Income", cashIncome),
         bibd_income: parseNonNegative("BIBD", bibdIncome),
-        baiduri_income: parseNonNegative("Baiduri Bank", baiduriIncome),
+        baiduri_income: parseNonNegative(
+          "Baiduri Bank",
+          baiduriIncome
+        ),
         my_dst_income: parseNonNegative("My DST", myDstIncome),
-        card_day_income: parseNonNegative("Baiduri Tap2Pay (10 AM–6 PM)", cardDayIncome),
-        card_night_income: parseNonNegative("Baiduri Tap2Pay (6 PM–10 PM)", cardNightIncome),
+
+        card_day_income: parseNonNegative(
+          "Baiduri Tap2Pay (10 AM–6 PM)",
+          cardDayIncome
+        ),
+
+        card_night_income: parseNonNegative(
+          "Baiduri Tap2Pay (6 PM–10 PM)",
+          cardNightIncome
+        ),
+
         remarks: remarks.trim() || null,
       };
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Periksa kembali nilai input."
+        error instanceof Error
+          ? error.message
+          : "Periksa kembali nilai input."
       );
       return;
     }
 
     setSaving(true);
+
     try {
       let result;
+
       if (editingShiftId) {
         result = await (supabase as any)
           .from("daily_sales_shifts")
@@ -343,6 +393,7 @@ function ShiftSummaryContent() {
           ? `Shift ${cashierName.trim()} berhasil diperbarui.`
           : `Shift ${cashierName.trim()} berhasil disimpan untuk ${branch.branch_name}.`
       );
+
       resetForm();
       await loadShifts(branch.id);
     } catch (error) {
@@ -363,12 +414,20 @@ function ShiftSummaryContent() {
   }
 
   if (loading || !themeReady) {
-    return <main className="dashboard-loading">Loading Shift Summary...</main>;
+    return (
+      <main className="dashboard-loading">
+        Loading Shift Summary...
+      </main>
+    );
   }
 
   if (!branch) {
     return (
-      <main className={`dashboard-shell ${darkMode ? "theme-dark" : "theme-light"} p-8`}>
+      <main
+        className={`dashboard-shell ${
+          darkMode ? "theme-dark" : "theme-light"
+        } p-8`}
+      >
         <section className="glass-panel mx-auto mt-20 max-w-xl rounded-3xl p-8 text-center">
           <h2 className="text-xl font-bold">Branch unavailable</h2>
           <p className="mt-3 text-sm text-slate-500">
@@ -386,7 +445,11 @@ function ShiftSummaryContent() {
   }
 
   return (
-    <main className={`dashboard-shell ${darkMode ? "theme-dark" : "theme-light"}`}>
+    <main
+      className={`dashboard-shell ${
+        darkMode ? "theme-dark" : "theme-light"
+      }`}
+    >
       <div className="dashboard-atmosphere">
         <span className="atmosphere-orb orb-one" />
         <span className="atmosphere-orb orb-two" />
@@ -403,15 +466,21 @@ function ShiftSummaryContent() {
           />
         )}
 
-        <aside className={`glass-sidebar ${collapsed ? "is-collapsed" : ""} ${mobileMenu ? "mobile-open" : ""}`}>
+        <aside
+          className={`glass-sidebar ${
+            collapsed ? "is-collapsed" : ""
+          } ${mobileMenu ? "mobile-open" : ""}`}
+        >
           <div className="sidebar-brand">
             <div className="brand-mark">F</div>
+
             {!collapsed && (
               <div className="brand-info">
                 <strong>FUN2</strong>
                 <span>Accounting System</span>
               </div>
             )}
+
             <button
               className="collapse-button"
               onClick={() => setCollapsed(!collapsed)}
@@ -419,6 +488,7 @@ function ShiftSummaryContent() {
             >
               ⇔
             </button>
+
             <button
               className="mobile-close"
               onClick={() => setMobileMenu(false)}
@@ -430,37 +500,49 @@ function ShiftSummaryContent() {
 
           <nav className="sidebar-navigation">
             <p className="navigation-heading">MAIN</p>
+
             <a href="/dashboard" className="navigation-item">
               <span className="navigation-icon">▦</span>
-              {!collapsed && <span className="navigation-label">Dashboard</span>}
+              {!collapsed && (
+                <span className="navigation-label">Dashboard</span>
+              )}
             </a>
+
             <a href="/daily-sales" className="navigation-item active">
               <span className="navigation-icon">▤</span>
-              {!collapsed && <span className="navigation-label">Daily Sales</span>}
+              {!collapsed && (
+                <span className="navigation-label">Daily Sales</span>
+              )}
               {!collapsed && <span className="active-indicator" />}
             </a>
-                <a href="/petty-cash" className="navigation-item">
-                  <span className="navigation-icon">▣</span>
-                  <span className="navigation-label">Petty Cash</span>
-                </a>
-                <a href="/expenses" className="navigation-item">
-                  <span className="navigation-icon">⇄</span>
-                  <span className="navigation-label">Expenses</span>
-                </a>
-                <p className="navigation-heading mt-6">REPORTS</p>
-                <a href="/reports/monthly" className="navigation-item">
-                  <span className="navigation-icon">◷</span>
-                  <span className="navigation-label">Monthly Report</span>
-                </a>
-                <a href="/reports/yearly" className="navigation-item">
-                  <span className="navigation-icon">▥</span>
-                  <span className="navigation-label">Yearly Report</span>
-                </a>
-                <p className="navigation-heading mt-6">SYSTEM</p>
 
-              <a href="/settings/categories" className="navigation-item">
-                <span className="navigation-icon">⚙</span>
-                <span className="navigation-label">Settings</span>
+            <a href="/petty-cash" className="navigation-item">
+              <span className="navigation-icon">▣</span>
+              <span className="navigation-label">Petty Cash</span>
+            </a>
+
+            <a href="/expenses" className="navigation-item">
+              <span className="navigation-icon">⇄</span>
+              <span className="navigation-label">Expenses</span>
+            </a>
+
+            <p className="navigation-heading mt-6">REPORTS</p>
+
+            <a href="/reports/monthly" className="navigation-item">
+              <span className="navigation-icon">◷</span>
+              <span className="navigation-label">Monthly Report</span>
+            </a>
+
+            <a href="/reports/yearly" className="navigation-item">
+              <span className="navigation-icon">▥</span>
+              <span className="navigation-label">Yearly Report</span>
+            </a>
+
+            <p className="navigation-heading mt-6">SYSTEM</p>
+
+            <a href="/settings/categories" className="navigation-item">
+              <span className="navigation-icon">⚙</span>
+              <span className="navigation-label">Settings</span>
             </a>
           </nav>
 
@@ -482,8 +564,11 @@ function ShiftSummaryContent() {
               >
                 ☰
               </button>
+
               <div>
-                <p className="topbar-eyebrow">FUN2 STEAMBOAT & GRILL</p>
+                <p className="topbar-eyebrow">
+                  FUN2 STEAMBOAT & GRILL
+                </p>
                 <h2>Daily Sales · Shift Summary</h2>
               </div>
             </div>
@@ -494,9 +579,14 @@ function ShiftSummaryContent() {
                 onClick={() => setDarkMode(!darkMode)}
                 title="Change theme"
               >
-                <span className="theme-icon">{darkMode ? "☀" : "☾"}</span>
-                <span className="theme-label">{darkMode ? "Light Mode" : "Dark Mode"}</span>
+                <span className="theme-icon">
+                  {darkMode ? "☀" : "☾"}
+                </span>
+                <span className="theme-label">
+                  {darkMode ? "Light Mode" : "Dark Mode"}
+                </span>
               </button>
+
               <div className="user-profile">
                 <div className="user-avatar">A</div>
                 <div className="user-info">
@@ -509,11 +599,16 @@ function ShiftSummaryContent() {
 
           <div className="dashboard-welcome">
             <p>Accounting / Daily Sales / {branch.branch_name}</p>
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h1>Shift Summary</h1>
-                <span>Masukkan hasil akhir pada Shift Record cashier. Tidak perlu input bill atau pelanggan satu per satu.</span>
+                <span>
+                  Masukkan hasil akhir pada Shift Record cashier.
+                  Tidak perlu input bill atau pelanggan satu per satu.
+                </span>
               </div>
+
               <button
                 type="button"
                 onClick={() => router.push("/daily-sales")}
@@ -525,12 +620,19 @@ function ShiftSummaryContent() {
           </div>
 
           {errorMessage && (
-            <div role="alert" className="mb-5 rounded-2xl border border-red-300/60 bg-red-100/80 px-5 py-4 text-sm text-red-800">
+            <div
+              role="alert"
+              className="mb-5 rounded-2xl border border-red-300/60 bg-red-100/80 px-5 py-4 text-sm text-red-800"
+            >
               <strong>Perhatian:</strong> {errorMessage}
             </div>
           )}
+
           {successMessage && (
-            <div role="status" className="mb-5 rounded-2xl border border-emerald-300/60 bg-emerald-100/80 px-5 py-4 text-sm text-emerald-800">
+            <div
+              role="status"
+              className="mb-5 rounded-2xl border border-emerald-300/60 bg-emerald-100/80 px-5 py-4 text-sm text-emerald-800"
+            >
               <strong>Berhasil:</strong> {successMessage}
             </div>
           )}
@@ -539,11 +641,14 @@ function ShiftSummaryContent() {
             <section className={panelClass}>
               <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-extrabold">New Daily Sales Summary</h3>
+                  <h3 className="text-base font-extrabold">
+                    New Daily Sales Summary
+                  </h3>
                   <p className="mt-1 text-xs text-slate-500">
                     {branch.branch_name} · {branch.branch_code}
                   </p>
                 </div>
+
                 {editingShiftId && (
                   <span className="rounded-full bg-amber-100 px-3 py-1.5 text-[10px] font-bold text-amber-800">
                     EDITING EXISTING SHIFT
@@ -558,35 +663,46 @@ function ShiftSummaryContent() {
                     type="date"
                     className={inputClass}
                     value={transactionDate}
-                    onChange={(e) => setTransactionDate(e.target.value)}
+                    onChange={(e) =>
+                      setTransactionDate(e.target.value)
+                    }
                     required
                   />
                 </div>
+
                 <div>
                   <label className={labelClass}>Cashier *</label>
                   <select
                     className={inputClass}
                     value={cashierName}
-                    onChange={(e) => setCashierName(e.target.value)}
+                    onChange={(e) =>
+                      setCashierName(e.target.value)
+                    }
                     required
                   >
                     <option value="" disabled>
                       Select cashier
                     </option>
+
                     {cashierOptions.map((cashier) => (
                       <option key={cashier} value={cashier}>
                         {cashier}
                       </option>
                     ))}
                   </select>
+
                   {cashierOptions.length === 0 && (
                     <p className="mt-1 text-xs text-amber-600">
                       Cashier options are not configured for this branch.
                     </p>
                   )}
                 </div>
+
                 <div>
-                  <label className={labelClass}>Tills / Opening Cash (BND)</label>
+                  <label className={labelClass}>
+                    Tills / Opening Cash (BND)
+                  </label>
+
                   <input
                     type="text"
                     inputMode="decimal"
@@ -602,99 +718,165 @@ function ShiftSummaryContent() {
                     }}
                     required
                   />
-                  <p className="mt-1 text-[11px] text-slate-500">Uang awal laci kas. Tidak termasuk Operation Income.</p>
+
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Uang awal laci kas. Tidak termasuk Operation Income.
+                  </p>
                 </div>
               </div>
             </section>
 
             <section className={panelClass}>
               <div className="mb-5">
-                <h3 className="text-base font-extrabold">Sales by Payment Method</h3>
-                <p className="mt-1 text-xs text-slate-500">Salin nominal akhir dari Shift Record cashier.</p>
+                <h3 className="text-base font-extrabold">
+                  Sales by Payment Method
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Salin nominal akhir dari Shift Record cashier.
+                  Metode pembayaran yang tidak digunakan boleh dikosongkan.
+                </p>
               </div>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <label className={labelClass}>Cash (BND) *</label>
-                  <input type="text"
-                    inputMode="decimal" placeholder="0.00" className={inputClass} value={cashIncome}
-                    onFocus={(e) => e.currentTarget.select()} onChange={(e) => {
+                  <label className={labelClass}>Cash (BND)</label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    className={inputClass}
+                    value={cashIncome}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => {
                       const value = e.target.value;
                       if (/^\d*\.?\d{0,2}$/.test(value)) {
                         setCashIncome(value);
                       }
-                    }} required />
+                    }}
+                  />
                 </div>
+
                 <div>
-                  <label className={labelClass}>BIBD (BND) *</label>
-                  <input type="text"
-                    inputMode="decimal" placeholder="0.00" className={inputClass} value={bibdIncome}
-                    onFocus={(e) => e.currentTarget.select()} onChange={(e) => {
+                  <label className={labelClass}>BIBD (BND)</label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    className={inputClass}
+                    value={bibdIncome}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => {
                       const value = e.target.value;
                       if (/^\d*\.?\d{0,2}$/.test(value)) {
                         setBibdIncome(value);
                       }
-                    }} required />
+                    }}
+                  />
                 </div>
+
                 <div>
-                  <label className={labelClass}>Baiduri Bank (BND) *</label>
-                  <input type="text"
-                    inputMode="decimal" placeholder="0.00" className={inputClass} value={baiduriIncome}
-                    onFocus={(e) => e.currentTarget.select()} onChange={(e) => {
+                  <label className={labelClass}>
+                    Baiduri Bank (BND)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    className={inputClass}
+                    value={baiduriIncome}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => {
                       const value = e.target.value;
                       if (/^\d*\.?\d{0,2}$/.test(value)) {
                         setBaiduriIncome(value);
                       }
-                    }} required />
+                    }}
+                  />
                 </div>
+
                 <div>
-                  <label className={labelClass}>My DST (BND) *</label>
-                  <input type="text"
-                    inputMode="decimal" placeholder="0.00" className={inputClass} value={myDstIncome}
-                    onFocus={(e) => e.currentTarget.select()} onChange={(e) => {
+                  <label className={labelClass}>My DST (BND)</label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    className={inputClass}
+                    value={myDstIncome}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => {
                       const value = e.target.value;
                       if (/^\d*\.?\d{0,2}$/.test(value)) {
                         setMyDstIncome(value);
                       }
-                    }} required />
+                    }}
+                  />
                 </div>
+
                 <div>
-                  <label className={labelClass}>Baiduri Tap2Pay (10 AM–6 PM) (BND) *</label>
-                  <input type="text"
-                    inputMode="decimal" placeholder="0.00" className={inputClass} value={cardDayIncome}
-                    onFocus={(e) => e.currentTarget.select()} onChange={(e) => {
+                  <label className={labelClass}>
+                    Baiduri Tap2Pay (10 AM–6 PM) (BND)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    className={inputClass}
+                    value={cardDayIncome}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => {
                       const value = e.target.value;
                       if (/^\d*\.?\d{0,2}$/.test(value)) {
                         setCardDayIncome(value);
                       }
-                    }} required />
+                    }}
+                  />
                 </div>
+
                 <div>
-                  <label className={labelClass}>Baiduri Tap2Pay (6 PM–10 PM) (BND) *</label>
-                  <input type="text"
-                    inputMode="decimal" placeholder="0.00" className={inputClass} value={cardNightIncome}
-                    onFocus={(e) => e.currentTarget.select()} onChange={(e) => {
+                  <label className={labelClass}>
+                    Baiduri Tap2Pay (6 PM–10 PM) (BND)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    className={inputClass}
+                    value={cardNightIncome}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => {
                       const value = e.target.value;
                       if (/^\d*\.?\d{0,2}$/.test(value)) {
                         setCardNightIncome(value);
                       }
-                    }} required />
+                    }}
+                  />
                 </div>
               </div>
 
               <div className="mt-6 rounded-3xl bg-slate-950 p-5 text-white md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold text-slate-300">OPERATION INCOME</p>
-                    <p className="mt-1 text-[11px] text-slate-400">Cash + BIBD + Baiduri Bank + My DST + Tap2Pay Day + Tap2Pay Night</p>
+                    <p className="text-xs font-semibold text-slate-300">
+                      OPERATION INCOME
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Cash + BIBD + Baiduri Bank + My DST + Tap2Pay Day
+                      + Tap2Pay Night
+                    </p>
                   </div>
-                  <p className="text-3xl font-extrabold tabular-nums md:text-4xl">{money(operationIncome)}</p>
+
+                  <p className="text-3xl font-extrabold tabular-nums md:text-4xl">
+                    {money(operationIncome)}
+                  </p>
                 </div>
               </div>
             </section>
 
             <section className={panelClass}>
-              <label className={labelClass}>Remarks (Optional)</label>
+              <label className={labelClass}>
+                Remarks (Optional)
+              </label>
+
               <textarea
                 className={inputClass}
                 rows={3}
@@ -702,6 +884,7 @@ function ShiftSummaryContent() {
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
               />
+
               <div className="mt-5 flex flex-wrap justify-end gap-3">
                 <button
                   type="button"
@@ -715,6 +898,7 @@ function ShiftSummaryContent() {
                 >
                   {editingShiftId ? "Cancel Edit" : "Clear Form"}
                 </button>
+
                 <button
                   type="submit"
                   disabled={saving}
@@ -733,9 +917,14 @@ function ShiftSummaryContent() {
           <section className={`${panelClass} mt-6`}>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-base font-extrabold">Shift History</h3>
-                <p className="mt-1 text-xs text-slate-500">Latest 30 daily summaries for {branch.branch_name}.</p>
+                <h3 className="text-base font-extrabold">
+                  Shift History
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Latest 30 daily summaries for {branch.branch_name}.
+                </p>
               </div>
+
               <button
                 type="button"
                 onClick={() => loadShifts(branch.id)}
@@ -766,20 +955,51 @@ function ShiftSummaryContent() {
                       <th className="px-3 py-3 text-right font-bold">Action</th>
                     </tr>
                   </thead>
+
                   <tbody>
                     {shifts.map((shift) => (
-                      <tr key={shift.id} className="border-b border-slate-200/70 last:border-0">
+                      <tr
+                        key={shift.id}
+                        className="border-b border-slate-200/70 last:border-0"
+                      >
                         <td className="px-3 py-4">
-                          <div className="font-bold text-slate-700">{displayDate(shift.transaction_date)}</div>
+                          <div className="font-bold text-slate-700">
+                            {displayDate(shift.transaction_date)}
+                          </div>
                         </td>
-                        <td className="px-3 py-4 font-semibold">{shift.cashier_name}</td>
-                        <td className="px-3 py-4 text-right tabular-nums">{money(shift.cash_income)}</td>
-                        <td className="px-3 py-4 text-right tabular-nums">{money(shift.bibd_income)}</td>
-                        <td className="px-3 py-4 text-right tabular-nums">{money(shift.baiduri_income)}</td>
-                        <td className="px-3 py-4 text-right tabular-nums">{money(shift.my_dst_income)}</td>
-                        <td className="px-3 py-4 text-right tabular-nums">{money(shift.card_day_income)}</td>
-                        <td className="px-3 py-4 text-right tabular-nums">{money(shift.card_night_income)}</td>
-                        <td className="px-3 py-4 text-right font-extrabold tabular-nums">{money(shift.operation_income)}</td>
+
+                        <td className="px-3 py-4 font-semibold">
+                          {shift.cashier_name}
+                        </td>
+
+                        <td className="px-3 py-4 text-right tabular-nums">
+                          {money(shift.cash_income)}
+                        </td>
+
+                        <td className="px-3 py-4 text-right tabular-nums">
+                          {money(shift.bibd_income)}
+                        </td>
+
+                        <td className="px-3 py-4 text-right tabular-nums">
+                          {money(shift.baiduri_income)}
+                        </td>
+
+                        <td className="px-3 py-4 text-right tabular-nums">
+                          {money(shift.my_dst_income)}
+                        </td>
+
+                        <td className="px-3 py-4 text-right tabular-nums">
+                          {money(shift.card_day_income)}
+                        </td>
+
+                        <td className="px-3 py-4 text-right tabular-nums">
+                          {money(shift.card_night_income)}
+                        </td>
+
+                        <td className="px-3 py-4 text-right font-extrabold tabular-nums">
+                          {money(shift.operation_income)}
+                        </td>
+
                         <td className="px-3 py-4 text-right">
                           <button
                             type="button"
@@ -808,7 +1028,13 @@ function ShiftSummaryContent() {
 
 export default function BranchDailySalesPage() {
   return (
-    <Suspense fallback={<main className="dashboard-loading">Loading Daily Sales...</main>}>
+    <Suspense
+      fallback={
+        <main className="dashboard-loading">
+          Loading Daily Sales...
+        </main>
+      }
+    >
       <ShiftSummaryContent />
     </Suspense>
   );
