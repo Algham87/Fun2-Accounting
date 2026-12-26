@@ -669,23 +669,39 @@ function ShiftSummaryContent() {
                     required
                   />
                 </div>
-
+       
                 <div>
                   <label className={labelClass}>Cashier *</label>
+
                   <select
-                    className={inputClass}
+                    className={`${inputClass} cursor-pointer`}
                     value={cashierName}
-                    onChange={(e) =>
-                      setCashierName(e.target.value)
-                    }
+                    onChange={(e) => setCashierName(e.target.value)}
                     required
+                    style={{
+                      colorScheme: darkMode ? "dark" : "light",
+                    }}
                   >
-                    <option value="" disabled>
+                    <option
+                      value=""
+                      disabled
+                      style={{
+                        backgroundColor: darkMode ? "#1e293b" : "#ffffff",
+                        color: darkMode ? "#94a3b8" : "#64748b",
+                      }}
+                    >
                       Select cashier
                     </option>
 
                     {cashierOptions.map((cashier) => (
-                      <option key={cashier} value={cashier}>
+                      <option
+                        key={cashier}
+                        value={cashier}
+                        style={{
+                          backgroundColor: darkMode ? "#1e293b" : "#ffffff",
+                          color: darkMode ? "#f8fafc" : "#1e293b",
+                        }}
+                      >
                         {cashier}
                       </option>
                     ))}
